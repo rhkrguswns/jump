@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>업그레이드 장애물 피하기 게임</title>
+
+<style>
+    body {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        background: linear-gradient(180deg, #a2d2ff, #cdb4db);
+        margin: 0;
+        font-family: Arial, sans-serif;
+    }
+
+    .game-container {
+        width: 750px;
+        height: 260px;
+        background: #ffffffee;
+        border: 3px solid #333;
+        border-radius: 10px;
+        position: relative;
+        overflow: hidden;
+        backdrop-filter: blur(4px);
+    }
+
+    #player {
+        width: 45px;
+        height: 45px;
+        background: #ff6b6b;
+        position: absolute;
+        bottom: 0;
+        left: 60px;
+        border-radius: 10px;
+        transition: height 0.2s;
+    }
+
+    /* 점프 애니메이션 0.55초 */
+    .jump {
+        animation: jumpMotion 0.55s ease;
+    }
+
+    @keyframes jumpMotion {
+        0%   { bottom: 0; }
+        50%  { bottom: 110px; }
+        100% { bottom: 0; }
+    }
+
+    .duck {
+        height: 25px !important;
+    }
+
+    .obstacle {
+        position: absolute;
+        border-radius: 6px;
+        animation: move 2s linear forwards;
+    }
+
+    @keyframes move {
+        0%   { right: -80px; }
+        100% { right: 820px; }
+    }
+
+    #score {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        font-size: 22px;
+        font-weight: bold;
+    }
+
+    #gameOver {
+        display: none;
+        position: absolute;
+        top: 90px;
+        width: 100%;
+        text-align: center;
+        font-size: 40px;
+        color: red;
+    }
+</style>
+
+</head>
+<body>
+
+<div class="game-container" id="game">
+    <div id="player"></div>
+    <div id="score">Score: 0</div>
+    <div id="gameOver">GAME OVER</div>
+</div>
+
+<script>
+    const game = document.getElementById("game");
+    const player = document.getElementById("player");
+    const scoreText = document.getElementById("score");
+    const gameOverText = document.getElementById("gameOver");
+
+    let score = 0;
+    let isGameOver = false;
+
+    /* 점수 증가 */
+    setInterval(() => {
+        if (!isGameOver) {
+            score++;
+            scoreText.innerText = "Score: " + score;
+        }
+    }, 100);
+
+    /* 점프 딜레이 0.55초 */
+    function jump() {
+        player.classList.add("jump");
+        setTimeout(() => player.classList.remove("jump"), 550);
+    }
+
+    /* 숙이기 */
+    function duck() {
+        player.classList.add("duck");
+    }
+
+    function unduck() {
+        player.classList.remove("duck");
+    }
+
+    /* 조작 키 */
+    document.addEventListener("keydown", (e) => {
+        if (e.code === "ArrowUp") jump();
+        if (e.code === "ArrowDown") duck();
+    });
+
+    document.addEventListener("keyup", (e) => {
+        if (e.code === "ArrowDown") unduck();
+    });
+
+    /* 장애물 생성 */
+    function createObstacle() {
+        if (isGameOver) return;
+
+        const obstacle = document.createElement("div");
+        obstacle.classList.add("obstacle");
+
+        const colors = ["#4d908e", "#577590", "#f3722c", "#90be6d", "#277da1", "#f94144"];
+        obstacle.style.background = colors[Math.floor(Math.random() * colors.length)];
+
+        /* 장애물 타입 4종 */
+        const type = Math.floor(Math.random() * 4);
+
+        if (type === 0) {
+            obstacle.style.width = "35px";
+            obstacle.style.height = "35px";
+            obstacle.style.bottom = "0";
+        }
+        else if (type === 1) {
+            const height = 70 + Math.floor(Math.random() * 20); // 70~90
+            obstacle.style.width = "40px";
+            obstacle.style.height = height + "px";
+            obstacle.style.bottom = "0";
+        }
+        else if (type === 2) {
+            obstacle.style.width = "25px";
+            obstacle.style.height = "25px";
+            obstacle.style.bottom = "0";
+            obstacle.style.animation = "move 1.3s linear forwards";
+        }
+        else if (type === 3) {
+            obstacle.style.width = "50px";
+            obstacle.style.height = "30px";
+            obstacle.style.bottom = "120px";
+        }
+
+        game.appendChild(obstacle);
+
+        const collisionCheck = setInterval(() => {
+            const p = player.getBoundingClientRect();
+            const o = obstacle.getBoundingClientRect();
+
+            if (
+                p.left < o.right &&
+                p.right > o.left &&
+                p.bottom > o.top &&
+                p.top < o.bottom
+            ) {
+                gameOver();
+                clearInterval(collisionCheck);
+            }
+        }, 10);
+
+        setTimeout(() => obstacle.remove(), 2500);
+    }
+
+    function gameOver() {
+        isGameOver = true;
+        gameOverText.style.display = "block";
+    }
+
+    setInterval(() => {
+        if (!isGameOver) createObstacle();
+    }, 900);
+</script>
+
+</body>
+</html>
