@@ -3,202 +3,93 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>업그레이드 장애물 피하기 게임</title>
-
+<title>Teachable Machine Image Model</title>
 <style>
     body {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        height: 100vh;
-        background: linear-gradient(180deg, #a2d2ff, #cdb4db);
-        margin: 0;
         font-family: Arial, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        background-color: #f0f4f8;
+        margin: 0;
+        padding: 20px;
     }
-
-    .game-container {
-        width: 750px;
-        height: 260px;
-        background: #ffffffee;
-        border: 3px solid #333;
-        border-radius: 10px;
-        position: relative;
-        overflow: hidden;
-        backdrop-filter: blur(4px);
+    #webcam-container {
+        margin-top: 20px;
     }
-
-    #player {
-        width: 45px;
-        height: 45px;
-        background: #ff6b6b;
-        position: absolute;
-        bottom: 0;
-        left: 60px;
-        border-radius: 10px;
-        transition: height 0.2s;
+    #label-container div {
+        font-size: 18px;
+        margin-top: 5px;
     }
-
-    /* 점프 애니메이션 0.55초 */
-    .jump {
-        animation: jumpMotion 0.55s ease;
-    }
-
-    @keyframes jumpMotion {
-        0%   { bottom: 0; }
-        50%  { bottom: 110px; }
-        100% { bottom: 0; }
-    }
-
-    .duck {
-        height: 25px !important;
-    }
-
-    .obstacle {
-        position: absolute;
-        border-radius: 6px;
-        animation: move 2s linear forwards;
-    }
-
-    @keyframes move {
-        0%   { right: -80px; }
-        100% { right: 820px; }
-    }
-
-    #score {
-        position: absolute;
-        top: 10px;
-        left: 10px;
-        font-size: 22px;
-        font-weight: bold;
-    }
-
-    #gameOver {
-        display: none;
-        position: absolute;
-        top: 90px;
-        width: 100%;
-        text-align: center;
-        font-size: 40px;
-        color: red;
+    button {
+        padding: 10px 20px;
+        font-size: 16px;
+        cursor: pointer;
+        border-radius: 5px;
+        border: none;
+        background-color: #4d79ff;
+        color: white;
     }
 </style>
-
 </head>
 <body>
+    <div>Teachable Machine Image Model</div>
+    <button type="button" onclick="init()">Start</button>
+    <div id="webcam-container"></div>
+    <div id="label-container"></div>
 
-<div class="game-container" id="game">
-    <div id="player"></div>
-    <div id="score">Score: 0</div>
-    <div id="gameOver">GAME OVER</div>
-</div>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+    <script type="text/javascript">
+        const URL = "https://teachablemachine.withgoogle.com/models/hIXSbBc8S/";
 
-<script>
-    const game = document.getElementById("game");
-    const player = document.getElementById("player");
-    const scoreText = document.getElementById("score");
-    const gameOverText = document.getElementById("gameOver");
+        let model, webcam, labelContainer, maxPredictions;
 
-    let score = 0;
-    let isGameOver = false;
+        async function init() {
+            const modelURL = URL + "model.json";
+            const metadataURL = URL + "metadata.json";
 
-    /* 점수 증가 */
-    setInterval(() => {
-        if (!isGameOver) {
-            score++;
-            scoreText.innerText = "Score: " + score;
-        }
-    }, 100);
+            // 모델과 메타데이터 로드
+            model = await tmImage.load(modelURL, metadataURL);
+            maxPredictions = model.getTotalClasses();
 
-    /* 점프 딜레이 0.55초 */
-    function jump() {
-        player.classList.add("jump");
-        setTimeout(() => player.classList.remove("jump"), 550);
-    }
+            // 웹캠 설정
+            const flip = true;
+            webcam = new tmImage.Webcam(200, 200, flip);
+            await webcam.setup();
+            await webcam.play();
+            window.requestAnimationFrame(loop);
 
-    /* 숙이기 */
-    function duck() {
-        player.classList.add("duck");
-    }
+            // DOM에 웹캠 캔버스 추가
+            document.getElementById("webcam-container").appendChild(webcam.canvas);
 
-    function unduck() {
-        player.classList.remove("duck");
-    }
-
-    /* 조작 키 */
-    document.addEventListener("keydown", (e) => {
-        if (e.code === "ArrowUp") jump();
-        if (e.code === "ArrowDown") duck();
-    });
-
-    document.addEventListener("keyup", (e) => {
-        if (e.code === "ArrowDown") unduck();
-    });
-
-    /* 장애물 생성 */
-    function createObstacle() {
-        if (isGameOver) return;
-
-        const obstacle = document.createElement("div");
-        obstacle.classList.add("obstacle");
-
-        const colors = ["#4d908e", "#577590", "#f3722c", "#90be6d", "#277da1", "#f94144"];
-        obstacle.style.background = colors[Math.floor(Math.random() * colors.length)];
-
-        /* 장애물 타입 4종 */
-        const type = Math.floor(Math.random() * 4);
-
-        if (type === 0) {
-            obstacle.style.width = "35px";
-            obstacle.style.height = "35px";
-            obstacle.style.bottom = "0";
-        }
-        else if (type === 1) {
-            const height = 70 + Math.floor(Math.random() * 20); // 70~90
-            obstacle.style.width = "40px";
-            obstacle.style.height = height + "px";
-            obstacle.style.bottom = "0";
-        }
-        else if (type === 2) {
-            obstacle.style.width = "25px";
-            obstacle.style.height = "25px";
-            obstacle.style.bottom = "0";
-            obstacle.style.animation = "move 1.3s linear forwards";
-        }
-        else if (type === 3) {
-            obstacle.style.width = "50px";
-            obstacle.style.height = "30px";
-            obstacle.style.bottom = "120px";
-        }
-
-        game.appendChild(obstacle);
-
-        const collisionCheck = setInterval(() => {
-            const p = player.getBoundingClientRect();
-            const o = obstacle.getBoundingClientRect();
-
-            if (
-                p.left < o.right &&
-                p.right > o.left &&
-                p.bottom > o.top &&
-                p.top < o.bottom
-            ) {
-                gameOver();
-                clearInterval(collisionCheck);
+            // 라벨 컨테이너 생성
+            labelContainer = document.getElementById("label-container");
+            for (let i = 0; i < maxPredictions; i++) {
+                labelContainer.appendChild(document.createElement("div"));
             }
-        }, 10);
+        }
 
-        setTimeout(() => obstacle.remove(), 2500);
-    }
+        async function loop() {
+            webcam.update();
+            await predict();
+            window.requestAnimationFrame(loop);
+        }
 
-    function gameOver() {
-        isGameOver = true;
-        gameOverText.style.display = "block";
-    }
-
-    setInterval(() => {
-        if (!isGameOver) createObstacle();
-    }, 900);
-</script>
-
+        async function predict() {
+            const prediction = await model.predict(webcam.canvas);
+            for (let i = 0; i < maxPredictions; i++) {
+                let labelText = "";
+                if (prediction[i].className === "class 1") {
+                    labelText = "이건 주먹입니다: " + prediction[i].probability.toFixed(2);
+                } else if (prediction[i].className === "class 3") {
+                    labelText = "이건 보자기입니다: " + prediction[i].probability.toFixed(2);
+                } else {
+                    labelText = prediction[i].className + ": " + prediction[i].probability.toFixed(2);
+                }
+                labelContainer.childNodes[i].innerHTML = labelText;
+            }
+        }
+    </script>
 </body>
 </html>
